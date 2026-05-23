@@ -1,0 +1,62 @@
+sequenceDiagram
+    participant GameStore
+    participant AI as ai.ts (facade)
+    participant Engine as AIDecisionEngine
+    participant Range as PreflopRange
+    participant Odds as PotOddsCalculator
+    participant Pos as PositionWeight
+    participant Bluff as BluffSystem
+    participant Slow as SlowPlay
+    participant Rand as DecisionRandomizer
+    participant Mem as OpponentMemory
+
+    GameStore->>AI: makeAIDecision(state, playerIndex)
+    AI->>Engine: engine.makeDecision(state, playerIndex)
+    
+    alt Preflop 阶段
+        Engine->>Pos: getPositionName(seatIndex, dealerIndex, numPlayers)
+        Pos-->>Engine: positionName
+        Engine->>Range: isInRange(hand, positionName)
+        Range-->>Engine: inRange (boolean)
+        Engine->>Odds: calculatePotOdds(callAmount, pot)
+        Odds-->>Engine: potOdds
+        Engine->>Range: getHandCategory(hand)
+        Range-->>Engine: category
+        Engine->>Mem: getAdjustedBluffFrequency(baseFreq, opponentId)
+        Mem-->>Engine: adjustedBluffFreq
+        Engine->>Bluff: shouldBluff(personality, position, pot, opponents)
+        Bluff-->>Engine: shouldBluff
+        Engine->>Rand: getActionProbabilities(strength, personality)
+        Rand-->>Engine: probabilities
+        Engine->>Rand: sampleAction(probabilities)
+        Rand-->>Engine: finalAction
+    else Postflop 阶段
+        Engine->>Odds: calculateOuts(hand, community)
+        Odds-->>Engine: outs
+        Engine->>Odds: estimateWinRate(outs, phase)
+        Odds-->>Engine: winRate
+        Engine->>Odds: shouldCallByOdds(winRate, potOdds)
+        Odds-->>Engine: shouldCall
+        Engine->>Pos: getPostflopWeight(position, numPlayers)
+        Pos-->>Engine: positionWeight
+        Engine->>Slow: shouldSlowPlay(handStrength, personality, phase)
+        Slow-->>Engine: isSlowPlay
+        alt isSlowPlay = true
+            Engine->>Slow: getSlowPlayAction(availableActions)
+            Slow-->>Engine: slowPlayAction
+        else isSlowPlay = false
+            Engine->>Bluff: shouldBluff(personality, position, pot, opponents)
+            Bluff-->>Engine: shouldBluff
+            Engine->>Bluff: shouldSemiBluff(personality, outs, position)
+            Bluff-->>Engine: shouldSemiBluff
+            Engine->>Rand: getActionProbabilities(strength, personality)
+            Rand-->>Engine: probabilities
+            Engine->>Rand: sampleAction(probabilities)
+            Rand-->>Engine: finalAction
+        end
+    end
+    
+    Engine-->>AI: { action, raiseAmount }
+    AI-->>GameStore: { action, raiseAmount }
+    
+    Note over GameStore,Mem: 决策后，GameStore 调用 opponentMemory.recordAction()

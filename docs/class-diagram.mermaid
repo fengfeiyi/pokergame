@@ -1,0 +1,186 @@
+classDiagram
+    direction TB
+
+    class AIPersonality {
+        <<type alias>>
+        tight-aggressive
+        loose-aggressive
+        tight-passive
+        tricky
+        calling-station
+        maniac
+    }
+
+    class PersonalityConfig {
+        +string name
+        +number looseness
+        +number aggression
+        +number bluffFrequency
+        +number slowPlayProbability
+        +number callThreshold
+        +number raiseThreshold
+        +number positionSensitivity
+        +number tiltResistance
+    }
+
+    class PreflopRange {
+        +Map~string, string[]~ rangesByPosition
+        +isInRange(hand: Card[], position: PositionName) boolean
+        +getHandCategory(hand: Card[]) HandCategory
+    }
+
+    class PotOddsCalculator {
+        +calculatePotOdds(callAmount: number, potSize: number) number
+        +calculateOuts(hand: Card[], community: Card[]) number
+        +estimateWinRate(outs: number, phase: GamePhase) number
+        +shouldCallByOdds(winRate: number, potOdds: number) boolean
+    }
+
+    class PositionWeight {
+        +getPreflopWeight(position: PositionName, numPlayers: number) number
+        +getPostflopWeight(position: PositionName, numPlayers: number) number
+        +getPositionName(seatIndex: number, dealerIndex: number, numPlayers: number) PositionName
+    }
+
+    class DecisionRandomizer {
+        +getActionProbabilities(strength: number, personality: PersonalityConfig) ActionProbabilities
+        +sampleAction(probabilities: ActionProbabilities) ActionType
+    }
+
+    class BluffSystem {
+        +shouldBluff(personality: PersonalityConfig, position: PositionName, potSize: number, opponentCount: number) boolean
+        +shouldSemiBluff(personality: PersonalityConfig, outs: number, position: PositionName) boolean
+        +getBluffRaiseAmount(potSize: number, personality: PersonalityConfig) number
+    }
+
+    class SlowPlay {
+        +shouldSlowPlay(handStrength: number, personality: PersonalityConfig, phase: GamePhase) boolean
+        +getSlowPlayAction(availableActions: ActionType[]) ActionType
+    }
+
+    class OpponentMemory {
+        -Map~string, OpponentProfile~ profiles
+        +recordAction(playerId: string, action: ActionType, phase: GamePhase) void
+        +getOpponentProfile(playerId: string) OpponentProfile
+        +reset() void
+        +getAdjustedBluffFrequency(baseFreq: number, opponentId: string) number
+    }
+
+    class AIDecisionEngine {
+        -PreflopRange preflopRange
+        -PotOddsCalculator potOddsCalc
+        -PositionWeight positionWeight
+        -DecisionRandomizer randomizer
+        -BluffSystem bluffSystem
+        -SlowPlay slowPlay
+        -OpponentMemory memory
+        +makeDecision(state: GameState, playerIndex: number) AIDecision
+        -evaluatePreflop(state, playerIndex) PreflopEval
+        -evaluatePostflop(state, playerIndex) PostflopEval
+    }
+
+    class HandRecord {
+        +string id
+        +number timestamp
+        +number numPlayers
+        +number dealerIndex
+        +number seatIndex
+        +string positionName
+        +number startChips
+        +number endChips
+        +number chipChange
+        +boolean didVPip
+        +boolean didPFR
+        +boolean wentToShowdown
+        +boolean didWin
+        +PhaseAction[] actions
+        +Card[] holeCards
+        +Card[] communityCards
+        +string handName
+        +boolean didAllIn
+        +boolean preflopRaiseFaced
+        +boolean did3Bet
+        +boolean didCBet
+        +boolean didFoldToCBet
+        +number potSizeAtAction
+        +number opponentCount
+    }
+
+    class HandStats {
+        +number totalHands
+        +number vpipHands
+        +number pfrHands
+        +number showdownHands
+        +number winHands
+        +number totalChipChange
+        +number allInHands
+        +number[] chipChanges
+        +number raiseCount
+        +number callCount
+        +number threeBetHands
+        +number cbetHands
+        +number cbetOpportunities
+        +number foldToCBetHands
+        +number foldToCBetOpportunities
+        +number wsdHands
+        +number wsdWinHands
+        +number raiseFacedHands
+    }
+
+    class StatsRatios {
+        +number vpip
+        +number pfr
+        +number showdownRate
+        +number winRate
+        +number avgEV
+        +number aggressionFactor
+        +number allInRate
+        +number profitHands
+        +number lossHands
+        +number maxWin
+        +number maxLoss
+        +number wtsd
+        +number threeBetPct
+        +number cbetPct
+        +number foldToCBetPct
+        +number wsdPct
+    }
+
+    class PositionStats {
+        +Map~PositionName, StatsRatios~ byPosition
+    }
+
+    class PhaseStats {
+        +Map~GamePhase, PhaseActionDistribution~ byPhase
+    }
+
+    class StorageManager {
+        +saveHandRecord(username: string, record: HandRecord) void
+        +getHandRecords(username: string) HandRecord[]
+        +getRecentHandRecords(username, count) HandRecord[]
+        +compactIfNeeded(username: string) void
+        +getSummary(username: string) HandStats
+    }
+
+    class StatsCalculator {
+        +calculateStats(records: HandRecord[]) HandStats
+        +calculateRatios(stats: HandStats) StatsRatios
+        +calculatePositionStats(records: HandRecord[]) PositionStats
+        +calculatePhaseStats(records: HandRecord[]) PhaseStats
+        +calculateRollingAverages(records: HandRecord[], window: number) RollingData
+    }
+
+    AIDecisionEngine --> PreflopRange
+    AIDecisionEngine --> PotOddsCalculator
+    AIDecisionEngine --> PositionWeight
+    AIDecisionEngine --> DecisionRandomizer
+    AIDecisionEngine --> BluffSystem
+    AIDecisionEngine --> SlowPlay
+    AIDecisionEngine --> OpponentMemory
+    AIDecisionEngine --> PersonalityConfig
+
+    BluffSystem --> OpponentMemory
+    StatsCalculator --> HandRecord
+    StatsCalculator --> HandStats
+    StatsCalculator --> StatsRatios
+    StorageManager --> HandRecord
